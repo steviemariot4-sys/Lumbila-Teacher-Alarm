@@ -1,0 +1,15 @@
+{
+  "name": "lumbila-teacher-alarm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lumbila CDSS Teacher Alarm Android App",
+  "scripts": {
+    "build": "echo Building Lumbila Teacher Alarm"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}
