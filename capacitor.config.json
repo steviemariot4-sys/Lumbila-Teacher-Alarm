@@ -1,0 +1,8 @@
+{
+  "appId": "mw.lumbila.teacheralarm",
+  "appName": "Lumbila Teacher Alarm",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
