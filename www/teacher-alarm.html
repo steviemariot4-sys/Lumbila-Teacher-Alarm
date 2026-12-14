@@ -164,9 +164,19 @@
     <button id="refreshButton" class="refresh-button">
       Refresh Timetable
     </button>
-<button id="testAlarmButton" style="background:#b45309;">
-  Test Notification
-</button>
+
+    <button id="testAlarmButton" style="background:#b45309;">
+      Test Notification
+    </button>
+
+    <button id="startContinuousAlarmButton" style="background:#15803d;">
+      Test Continuous Alarm
+    </button>
+
+    <button id="stopContinuousAlarmButton" style="background:#dc2626;">
+      STOP ALARM
+    </button>
+
     <button id="logoutButton">Sign Out</button>
 
   </div>
@@ -450,6 +460,7 @@ client.auth.getSession().then(({ data, error }) => {
   }
 });
 </script>
+
 <script src="bundle.js"></script>
 
 <script>
@@ -461,6 +472,25 @@ document.getElementById("testAlarmButton")
       alert("Notification module is not loaded. Please rebuild the app.");
     }
   });
+
+document.getElementById("startContinuousAlarmButton")
+  .addEventListener("click", function () {
+    if (window.testContinuousAlarm) {
+      window.testContinuousAlarm();
+    } else {
+      alert("Continuous alarm module is not loaded.");
+    }
+  });
+
+document.getElementById("stopContinuousAlarmButton")
+  .addEventListener("click", function () {
+    if (window.stopContinuousAlarm) {
+      window.stopContinuousAlarm();
+    } else {
+      alert("Stop alarm function is not available.");
+    }
+  });
 </script>
+
 </body>
 </html>
