@@ -27,7 +27,8 @@ jobs:
 
       - name: Install dependencies
         run: npm install
-
+      - name: Bundle notification module
+        run: npm run build
       - name: Create Android project
         run: npx cap add android
 
