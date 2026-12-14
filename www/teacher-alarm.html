@@ -450,6 +450,17 @@ client.auth.getSession().then(({ data, error }) => {
   }
 });
 </script>
+<script src="bundle.js"></script>
 
+<script>
+document.getElementById("testAlarmButton")
+  .addEventListener("click", function () {
+    if (window.testTeacherNotification) {
+      window.testTeacherNotification();
+    } else {
+      alert("Notification module is not loaded. Please rebuild the app.");
+    }
+  });
+</script>
 </body>
 </html>
