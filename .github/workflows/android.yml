@@ -34,7 +34,10 @@ jobs:
 
       - name: Synchronise application
         run: npx cap sync android
-
+      - name: Add native alarm Java sources
+        run: |
+          mkdir -p android/app/src/main/java/mw/lumbila/teacheralarm
+          cp native-alarm/android/src/main/java/mw/lumbila/teacheralarm/*.java android/app/src/main/java/mw/lumbila/teacheralarm/
       - name: Build APK
         shell: bash
         run: |
