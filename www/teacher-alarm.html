@@ -5,30 +5,43 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lumbila Teacher Alarm</title>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       font-family: Arial, sans-serif;
       background: #f1f5f9;
       color: #172554;
       min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
       padding: 20px;
     }
+
     .panel {
       background: white;
       width: 100%;
-      max-width: 420px;
-      padding: 28px;
+      max-width: 650px;
+      margin: 20px auto;
+      padding: 24px;
       border-radius: 14px;
       box-shadow: 0 5px 25px #00000012;
     }
+
     h1 { text-align: center; margin-bottom: 6px; }
-    .subtitle { text-align: center; color: #64748b; }
-    label { display: block; margin-top: 18px; font-weight: bold; }
+    h2 { font-size: 19px; margin-top: 25px; }
+
+    .subtitle {
+      text-align: center;
+      color: #64748b;
+    }
+
+    label {
+      display: block;
+      margin-top: 18px;
+      font-weight: bold;
+    }
+
     input {
       width: 100%;
       padding: 13px;
@@ -37,10 +50,11 @@
       border-radius: 7px;
       font-size: 16px;
     }
+
     button {
       width: 100%;
       padding: 14px;
-      margin-top: 22px;
+      margin-top: 18px;
       background: #123b70;
       color: white;
       border: 0;
@@ -48,43 +62,111 @@
       font-size: 16px;
       cursor: pointer;
     }
-    #message { margin-top: 16px; text-align: center; }
+
+    #message, #dashboardMessage {
+      margin-top: 14px;
+      text-align: center;
+      color: #b45309;
+    }
+
     #dashboard { display: none; }
+
     .info {
       background: #f1f5f9;
       padding: 12px;
       border-radius: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
+    }
+
+    .day-heading {
+      background: #123b70;
+      color: white;
+      padding: 11px;
+      border-radius: 7px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
+    .lesson {
+      border: 1px solid #e2e8f0;
+      padding: 12px;
+      margin-top: 8px;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .lesson strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #123b70;
+    }
+
+    .lesson small {
+      color: #64748b;
+      display: block;
+      margin-top: 4px;
+    }
+
+    .empty {
+      color: #64748b;
+      padding: 12px 4px;
+    }
+
+    .refresh-button {
+      background: #0f766e;
     }
   </style>
 </head>
+
 <body>
 
 <div class="panel">
+
   <div id="login">
     <h1>LEMS</h1>
     <p class="subtitle">Lumbila Teacher Alarm</p>
 
     <label>Email address</label>
-    <input id="email" type="email" placeholder="Enter your teacher email">
+    <input id="email" type="email"
+      placeholder="Enter your teacher email">
 
     <label>Password</label>
-    <input id="password" type="password" placeholder="Enter your password">
+    <input id="password" type="password"
+      placeholder="Enter your password">
 
     <button id="loginButton">Sign In</button>
     <p id="message"></p>
   </div>
 
   <div id="dashboard">
+
     <h1>Teacher Alarm</h1>
     <p class="subtitle">Welcome to your dashboard</p>
 
-    <div class="info">Teacher: <strong id="teacherName"></strong></div>
-    <div class="info">School: <strong id="schoolName"></strong></div>
-    <div class="info">Role: <strong id="teacherRole"></strong></div>
+    <div class="info">
+      Teacher: <strong id="teacherName"></strong>
+    </div>
 
-    <p id="dashboardMessage"></p>
+    <div class="info">
+      School: <strong id="schoolName"></strong>
+    </div>
+
+    <div class="info">
+      Role: <strong id="teacherRole"></strong>
+    </div>
+
+    <h2>My Weekly Timetable</h2>
+
+    <p id="dashboardMessage">Loading your timetable...</p>
+
+    <div id="timetable"></div>
+
+    <button id="refreshButton" class="refresh-button">
+      Refresh Timetable
+    </button>
+
     <button id="logoutButton">Sign Out</button>
+
   </div>
 </div>
 
@@ -98,24 +180,51 @@ const client = window.supabase.createClient(
 );
 
 const message = document.getElementById("message");
+const dashboardMessage =
+  document.getElementById("dashboardMessage");
 
-document.getElementById("loginButton").addEventListener("click", login);
+const timetableElement =
+  document.getElementById("timetable");
+
+let currentUser = null;
+let currentProfile = null;
+
+const dayNames = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+  7: "Sunday"
+};
+
+document.getElementById("loginButton")
+  .addEventListener("click", login);
+
+document.getElementById("refreshButton")
+  .addEventListener("click", loadTimetable);
 
 async function login() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
+  const email =
+    document.getElementById("email").value.trim();
+
+  const password =
+    document.getElementById("password").value;
 
   if (!email || !password) {
-    message.textContent = "Please enter your email and password.";
+    message.textContent =
+      "Please enter your email and password.";
     return;
   }
 
   message.textContent = "Signing in...";
 
-  const { data, error } = await client.auth.signInWithPassword({
-    email,
-    password
-  });
+  const { data, error } =
+    await client.auth.signInWithPassword({
+      email,
+      password
+    });
 
   if (error) {
     message.textContent = error.message;
@@ -126,6 +235,7 @@ async function login() {
 }
 
 async function loadTeacher(user) {
+  currentUser = user;
   message.textContent = "Loading your school details...";
 
   const { data: profile, error } = await client
@@ -135,46 +245,207 @@ async function loadTeacher(user) {
     .single();
 
   if (error || !profile) {
-    message.textContent = "Unable to load your teacher profile.";
+    message.textContent =
+      "Unable to load your teacher profile.";
     return;
   }
 
   if (!profile.school_id) {
-    message.textContent = "Your account has no school assigned.";
+    message.textContent =
+      "Your account has no school assigned.";
     return;
   }
 
-  const { data: school, error: schoolError } = await client
-    .from("schools")
-    .select("name")
-    .eq("id", profile.school_id)
-    .single();
+  const { data: school, error: schoolError } =
+    await client
+      .from("schools")
+      .select("name")
+      .eq("id", profile.school_id)
+      .single();
 
   if (schoolError || !school) {
-    message.textContent = "Unable to identify your school.";
+    message.textContent =
+      "Unable to identify your school.";
     return;
   }
+
+  currentProfile = profile;
 
   document.getElementById("teacherName").textContent =
     profile.full_name || user.email;
 
-  document.getElementById("schoolName").textContent = school.name;
-  document.getElementById("teacherRole").textContent = profile.role;
+  document.getElementById("schoolName").textContent =
+    school.name;
+
+  document.getElementById("teacherRole").textContent =
+    profile.role || "Teacher";
 
   document.getElementById("login").style.display = "none";
   document.getElementById("dashboard").style.display = "block";
+
+  await loadTimetable();
 }
 
-document.getElementById("logoutButton").addEventListener("click", async () => {
-  await client.auth.signOut();
-  document.getElementById("dashboard").style.display = "none";
-  document.getElementById("login").style.display = "block";
-  document.getElementById("password").value = "";
-  message.textContent = "";
-});
+async function loadTimetable() {
+  if (!currentUser || !currentProfile) return;
 
-client.auth.getSession().then(({ data }) => {
-  if (data.session) loadTeacher(data.session.user);
+  timetableElement.innerHTML = "";
+  dashboardMessage.textContent =
+    "Loading your timetable...";
+
+  const schoolId = currentProfile.school_id;
+
+  const [settingsResult, periodsResult, lessonsResult] =
+    await Promise.all([
+
+      client
+        .from("school_timetable_settings")
+        .select("school_days, timezone")
+        .eq("school_id", schoolId)
+        .maybeSingle(),
+
+      client
+        .from("school_periods")
+        .select("period_number, period_label, start_time, end_time")
+        .eq("school_id", schoolId)
+        .order("period_number"),
+
+      client
+        .from("timetable_slots")
+        .select("id, form, day, period, subject, room")
+        .eq("school_id", schoolId)
+        .eq("teacher_id", currentUser.id)
+        .order("day")
+        .order("period")
+    ]);
+
+  if (settingsResult.error) {
+    dashboardMessage.textContent =
+      "Could not load school timetable settings: " +
+      settingsResult.error.message;
+    return;
+  }
+
+  if (periodsResult.error) {
+    dashboardMessage.textContent =
+      "Could not load school periods: " +
+      periodsResult.error.message;
+    return;
+  }
+
+  if (lessonsResult.error) {
+    dashboardMessage.textContent =
+      "Could not load your lessons: " +
+      lessonsResult.error.message;
+    return;
+  }
+
+  const settings = settingsResult.data;
+  const periods = periodsResult.data || [];
+  const lessons = lessonsResult.data || [];
+
+  const schoolDays =
+    settings && settings.school_days
+      ? settings.school_days
+      : [1, 2, 3, 4, 5];
+
+  const periodMap = {};
+
+  periods.forEach(period => {
+    periodMap[period.period_number] = period;
+  });
+
+  if (lessons.length === 0) {
+    dashboardMessage.textContent =
+      "No lessons are currently assigned to your account.";
+    return;
+  }
+
+  dashboardMessage.textContent =
+    lessons.length + " lessons found in your timetable.";
+
+  schoolDays.forEach(day => {
+    const dayLessons = lessons.filter(
+      lesson => Number(lesson.day) === Number(day)
+    );
+
+    const heading = document.createElement("div");
+    heading.className = "day-heading";
+    heading.textContent = dayNames[day] || "Day " + day;
+
+    timetableElement.appendChild(heading);
+
+    if (dayLessons.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No lessons assigned.";
+      timetableElement.appendChild(empty);
+      return;
+    }
+
+    dayLessons.forEach(lesson => {
+      const period = periodMap[lesson.period];
+
+      const card = document.createElement("div");
+      card.className = "lesson";
+
+      const subject = document.createElement("strong");
+      subject.textContent =
+        lesson.subject || "Unnamed subject";
+
+      const time = document.createElement("div");
+      time.textContent = period
+        ? formatTime(period.start_time) +
+          " – " + formatTime(period.end_time)
+        : "Period " + lesson.period;
+
+      const form = document.createElement("small");
+      form.textContent = "Form " + lesson.form;
+
+      const room = document.createElement("small");
+      room.textContent =
+        "Room: " + (lesson.room || "Not specified");
+
+      card.appendChild(subject);
+      card.appendChild(time);
+      card.appendChild(form);
+      card.appendChild(room);
+
+      timetableElement.appendChild(card);
+    });
+  });
+}
+
+function formatTime(value) {
+  if (!value) return "--:--";
+  return value.substring(0, 5);
+}
+
+document.getElementById("logoutButton")
+  .addEventListener("click", async () => {
+
+    await client.auth.signOut();
+
+    currentUser = null;
+    currentProfile = null;
+
+    document.getElementById("dashboard").style.display = "none";
+    document.getElementById("login").style.display = "block";
+
+    document.getElementById("password").value = "";
+    message.textContent = "";
+    timetableElement.innerHTML = "";
+  });
+
+client.auth.getSession().then(({ data, error }) => {
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  if (data.session) {
+    loadTeacher(data.session.user);
+  }
 });
 </script>
 
