@@ -1,0 +1,182 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumbila Teacher Alarm</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #172554;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .panel {
+      background: white;
+      width: 100%;
+      max-width: 420px;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 5px 25px #00000012;
+    }
+    h1 { text-align: center; margin-bottom: 6px; }
+    .subtitle { text-align: center; color: #64748b; }
+    label { display: block; margin-top: 18px; font-weight: bold; }
+    input {
+      width: 100%;
+      padding: 13px;
+      margin-top: 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 22px;
+      background: #123b70;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #message { margin-top: 16px; text-align: center; }
+    #dashboard { display: none; }
+    .info {
+      background: #f1f5f9;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="panel">
+  <div id="login">
+    <h1>LEMS</h1>
+    <p class="subtitle">Lumbila Teacher Alarm</p>
+
+    <label>Email address</label>
+    <input id="email" type="email" placeholder="Enter your teacher email">
+
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Enter your password">
+
+    <button id="loginButton">Sign In</button>
+    <p id="message"></p>
+  </div>
+
+  <div id="dashboard">
+    <h1>Teacher Alarm</h1>
+    <p class="subtitle">Welcome to your dashboard</p>
+
+    <div class="info">Teacher: <strong id="teacherName"></strong></div>
+    <div class="info">School: <strong id="schoolName"></strong></div>
+    <div class="info">Role: <strong id="teacherRole"></strong></div>
+
+    <p id="dashboardMessage"></p>
+    <button id="logoutButton">Sign Out</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+
+<script>
+const client = window.supabase.createClient(
+  window.SUPABASE_CONFIG.url,
+  window.SUPABASE_CONFIG.publishableKey
+);
+
+const message = document.getElementById("message");
+
+document.getElementById("loginButton").addEventListener("click", login);
+
+async function login() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    message.textContent = "Please enter your email and password.";
+    return;
+  }
+
+  message.textContent = "Signing in...";
+
+  const { data, error } = await client.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await loadTeacher(data.user);
+}
+
+async function loadTeacher(user) {
+  message.textContent = "Loading your school details...";
+
+  const { data: profile, error } = await client
+    .from("profiles")
+    .select("full_name, role, school_id")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !profile) {
+    message.textContent = "Unable to load your teacher profile.";
+    return;
+  }
+
+  if (!profile.school_id) {
+    message.textContent = "Your account has no school assigned.";
+    return;
+  }
+
+  const { data: school, error: schoolError } = await client
+    .from("schools")
+    .select("name")
+    .eq("id", profile.school_id)
+    .single();
+
+  if (schoolError || !school) {
+    message.textContent = "Unable to identify your school.";
+    return;
+  }
+
+  document.getElementById("teacherName").textContent =
+    profile.full_name || user.email;
+
+  document.getElementById("schoolName").textContent = school.name;
+  document.getElementById("teacherRole").textContent = profile.role;
+
+  document.getElementById("login").style.display = "none";
+  document.getElementById("dashboard").style.display = "block";
+}
+
+document.getElementById("logoutButton").addEventListener("click", async () => {
+  await client.auth.signOut();
+  document.getElementById("dashboard").style.display = "none";
+  document.getElementById("login").style.display = "block";
+  document.getElementById("password").value = "";
+  message.textContent = "";
+});
+
+client.auth.getSession().then(({ data }) => {
+  if (data.session) loadTeacher(data.session.user);
+});
+</script>
+
+</body>
+</html>
