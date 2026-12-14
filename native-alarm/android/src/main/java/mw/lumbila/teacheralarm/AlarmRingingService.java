@@ -1,0 +1,162 @@
+
+package mw.lumbila.teacheralarm;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.media.RingtoneManager;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+
+public class AlarmRingingService extends Service {
+
+    private static final String CHANNEL_ID = "teacher_alarm_channel";
+    private MediaPlayer mediaPlayer;
+    private Vibrator vibrator;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createNotificationChannel();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+
+        Intent stopIntent = new Intent(this, AlarmRingingService.class);
+        stopIntent.setAction("STOP_ALARM");
+
+        PendingIntent stopPendingIntent = PendingIntent.getService(
+            this,
+            100,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT |
+                (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)
+        );
+
+        Notification notification =
+            new Notification.Builder(this, CHANNEL_ID)
+                .setContentTitle("Lumbila Teacher Alarm")
+                .setContentText("Your lesson alarm is ringing. Press STOP to silence it.")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setOngoing(true)
+                .addAction(
+                    android.R.drawable.ic_media_pause,
+                    "STOP",
+                    stopPendingIntent
+                )
+                .build();
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                101,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            );
+        } else {
+            startForeground(101, notification);
+        }
+
+        if (intent != null && "STOP_ALARM".equals(intent.getAction())) {
+            stopRinging();
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        startRinging();
+        return START_STICKY;
+    }
+
+    private void startRinging() {
+        try {
+            if (mediaPlayer != null) {
+                mediaPlayer.release();
+            }
+
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setDataSource(
+                this,
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            );
+
+            mediaPlayer.setAudioAttributes(
+                new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            );
+
+            mediaPlayer.setLooping(true);
+            mediaPlayer.prepare();
+            mediaPlayer.start();
+
+            vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(
+                        VibrationEffect.createWaveform(
+                            new long[]{0, 1000, 500},
+                            0
+                        )
+                    );
+                } else {
+                    vibrator.vibrate(new long[]{0, 1000, 500}, 0);
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void stopRinging() {
+        if (mediaPlayer != null) {
+            if (mediaPlayer.isPlaying()) {
+                mediaPlayer.stop();
+            }
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
+
+        if (vibrator != null) {
+            vibrator.cancel();
+        }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                "Teacher Lesson Alarms",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+
+            channel.setDescription("Continuous ringing for teacher lessons");
+
+            NotificationManager manager =
+                getSystemService(NotificationManager.class);
+
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        stopRinging();
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
