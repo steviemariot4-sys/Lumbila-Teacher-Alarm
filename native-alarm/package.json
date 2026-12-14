@@ -1,0 +1,16 @@
+
+{
+  "name": "lumbila-native-alarm",
+  "version": "1.0.0",
+  "description": "Native Android ringing alarm for Lumbila Teacher Alarm",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^7.4.3"
+  }
+}
