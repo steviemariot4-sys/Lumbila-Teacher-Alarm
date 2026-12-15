@@ -70,9 +70,10 @@ jobs:
               source = source.replace(needle, replacement, 1)
 
           path.write_text(source)
+          print("Native alarm plugin registered successfully.")
           PY
 
-      - name: Configure Android alarm permissions
+      - name: Configure Android alarm permissions and activities
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -84,36 +85,64 @@ jobs:
 
           manifest = path.read_text()
 
-          permissions = """
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.VIBRATE" />
-              <uses-permission android:name="android.permission.WAKE_LOCK" />
+          permissions = [
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.VIBRATE",
+              "android.permission.WAKE_LOCK",
+              "android.permission.USE_FULL_SCREEN_INTENT"
+          ]
+
+          for permission in permissions:
+              if permission not in manifest:
+                  tag = f'    <uses-permission android:name="{permission}" />'
+
+                  if "<application" not in manifest:
+                      raise SystemExit("Application tag was not found")
+
+                  manifest = manifest.replace(
+                      "<application",
+                      tag + "\n    <application",
+                      1
+                  )
+
+          service = """
+              <service
+                  android:name="mw.lumbila.teacheralarm.AlarmRingingService"
+                  android:exported="false"
+                  android:foregroundServiceType="mediaPlayback" />
           """
 
-          if "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in manifest:
+          activity = """
+              <activity
+                  android:name="mw.lumbila.teacheralarm.AlarmActivity"
+                  android:exported="false"
+                  android:excludeFromRecents="true"
+                  android:launchMode="singleTop"
+                  android:showWhenLocked="true"
+                  android:turnScreenOn="true" />
+          """
+
+          if "mw.lumbila.teacheralarm.AlarmRingingService" not in manifest:
               manifest = manifest.replace(
-                  "<application",
-                  permissions + "\n    <application",
+                  "</application>",
+                  service + "\n</application>",
                   1
               )
 
-          service = """
-                  <service
-                      android:name="mw.lumbila.teacheralarm.AlarmRingingService"
-                      android:exported="false"
-                      android:foregroundServiceType="mediaPlayback" />
-          """
-
-          if "AlarmRingingService" not in manifest:
+          if "mw.lumbila.teacheralarm.AlarmActivity" not in manifest:
               manifest = manifest.replace(
                   "</application>",
-                  service + "\n    </application>",
+                  activity + "\n</application>",
                   1
               )
 
           path.write_text(manifest)
+
+          print("Alarm permissions configured.")
+          print("Alarm service registered.")
+          print("Full-screen alarm activity registered.")
           PY
 
       - name: Build APK
@@ -121,15 +150,18 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
+
           for attempt in 1 2 3; do
             if ./gradlew assembleDebug --no-daemon --max-workers=1; then
               exit 0
             fi
+
             if [ "$attempt" -lt 3 ]; then
               echo "Build failed. Waiting before retry..."
               sleep $((attempt * 90))
             fi
           done
+
           exit 1
 
       - name: Save APK
