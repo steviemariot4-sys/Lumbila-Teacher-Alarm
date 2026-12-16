@@ -1,170 +1,845 @@
 
-import { LocalNotifications } from '@capacitor/local-notifications';
-import { NativeAlarm } from '../native-alarm/index.js';
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumbila Teacher Alarm</title>
 
-// Store the latest Android permission status.
-let latestPermissionStatus = {
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #172554;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .panel {
+      background: white;
+      width: 100%;
+      max-width: 650px;
+      margin: 20px auto;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 5px 25px #00000012;
+    }
+
+    h1 { text-align: center; margin-bottom: 6px; }
+    h2 { font-size: 19px; margin-top: 25px; }
+
+    .subtitle {
+      text-align: center;
+      color: #64748b;
+    }
+
+    label {
+      display: block;
+      margin-top: 18px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      margin-top: 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 14px;
+      background: #123b70;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    #message, #dashboardMessage, #permissionMessage {
+      margin-top: 14px;
+      text-align: center;
+      color: #b45309;
+    }
+
+    #dashboard, #permissionSetup {
+      display: none;
+    }
+
+    .info {
+      background: #f1f5f9;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+
+    .day-heading {
+      background: #123b70;
+      color: white;
+      padding: 11px;
+      border-radius: 7px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
+    .lesson {
+      border: 1px solid #e2e8f0;
+      padding: 12px;
+      margin-top: 8px;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .lesson strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #123b70;
+    }
+
+    .lesson small {
+      color: #64748b;
+      display: block;
+      margin-top: 4px;
+    }
+
+    .empty {
+      color: #64748b;
+      padding: 12px 4px;
+    }
+
+    .refresh-button { background: #0f766e; }
+    .notification-button { background: #b45309; }
+    .continuous-button { background: #15803d; }
+    .stop-button { background: #dc2626; }
+    .settings-button { background: #475569; }
+    .continue-button { background: #15803d; }
+
+    .permission-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 14px;
+      margin-top: 14px;
+    }
+
+    .permission-item strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .permission-status {
+      font-size: 14px;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    .permission-note {
+      background: #eff6ff;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .optional {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: normal;
+    }
+
+    .battery-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      line-height: 1.5;
+      font-weight: normal;
+    }
+
+    .battery-check input {
+      width: auto;
+      margin-top: 3px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="panel">
+
+  <!-- LOGIN SCREEN -->
+  <div id="login">
+    <h1>LEMS</h1>
+    <p class="subtitle">Lumbila Teacher Alarm</p>
+
+    <label>Email address</label>
+    <input id="email" type="email"
+      placeholder="Enter your teacher email">
+
+    <label>Password</label>
+    <input id="password" type="password"
+      placeholder="Enter your password">
+
+    <button id="loginButton">Sign In</button>
+    <p id="message"></p>
+  </div>
+
+  <!-- PERMISSION SETUP SCREEN -->
+  <div id="permissionSetup">
+
+    <h1>Alarm Setup</h1>
+    <p class="subtitle">Prepare your phone for lesson alarms</p>
+
+    <div class="info">
+      Teacher: <strong id="setupTeacherName"></strong>
+    </div>
+
+    <div class="permission-item">
+      <strong>1. Notification Permission</strong>
+      Allow Lumbila Teacher Alarm to send notifications.
+
+      <p class="permission-status" id="notificationStatus">
+        Checking permission...
+      </p>
+
+      <button id="notificationPermissionButton"
+        class="notification-button">
+        Allow Notifications
+      </button>
+    </div>
+
+    <div class="permission-item">
+      <strong>2. Full-Screen Alarm Permission</strong>
+      Allow the app to display an alarm over other screens when Android permits it.
+
+      <p class="permission-status" id="fullScreenStatus">
+        Checking permission...
+      </p>
+
+      <button id="fullScreenSettingsButton"
+        class="settings-button">
+        Open Full-Screen Settings
+      </button>
+    </div>
+
+    <div class="permission-item">
+      <strong>3. Exact Alarm Permission
+        <span class="optional">(Optional for now)</span>
+      </strong>
+
+      This permission will help support precise scheduled lesson alarms in future.
+
+      <p class="permission-status" id="exactAlarmStatus">
+        Checking permission...
+      </p>
+
+      <button id="exactAlarmSettingsButton"
+        class="settings-button">
+        Open Exact Alarm Settings
+      </button>
+    </div>
+
+    <div class="permission-item">
+      <strong>4. Battery and Background Settings</strong>
+
+      Some Android phones restrict apps running in the background.
+
+      <button id="appSettingsButton"
+        class="settings-button">
+        Open App Settings
+      </button>
+
+      <label class="battery-check">
+        <input type="checkbox" id="batteryConfirmed">
+        <span>
+          I have reviewed my phone's battery and background settings
+          and allowed Lumbila Teacher Alarm to run in the background
+          where these options are available.
+        </span>
+      </label>
+    </div>
+
+    <div class="permission-note">
+      <strong>Important:</strong>
+      After opening Android settings, return to Lumbila Teacher Alarm
+      and press Recheck Permissions. Exact alarm permission is
+      optional at this stage.
+    </div>
+
+    <button id="recheckPermissionsButton"
+      class="refresh-button">
+      Recheck Permissions
+    </button>
+
+    <p id="permissionMessage"></p>
+
+    <button id="continueButton"
+      class="continue-button" disabled>
+      Continue to My Timetable
+    </button>
+
+    <button id="setupLogoutButton"
+      style="background:#64748b;">
+      Sign Out
+    </button>
+
+  </div>
+
+  <!-- TEACHER DASHBOARD -->
+  <div id="dashboard">
+
+    <h1>Teacher Alarm</h1>
+    <p class="subtitle">Welcome to your dashboard</p>
+
+    <div class="info">
+      Teacher: <strong id="teacherName"></strong>
+    </div>
+
+    <div class="info">
+      School: <strong id="schoolName"></strong>
+    </div>
+
+    <div class="info">
+      Role: <strong id="teacherRole"></strong>
+    </div>
+
+    <h2>My Weekly Timetable</h2>
+
+    <p id="dashboardMessage">Loading your timetable...</p>
+
+    <div id="timetable"></div>
+
+    <button id="refreshButton" class="refresh-button">
+      Refresh Timetable
+    </button>
+
+    <button id="testAlarmButton" class="notification-button">
+      Test Notification
+    </button>
+
+    <button id="startContinuousAlarmButton"
+      class="continuous-button">
+      Test Continuous Alarm
+    </button>
+
+    <button id="stopContinuousAlarmButton" class="stop-button">
+      STOP ALARM
+    </button>
+
+    <button id="reviewPermissionsButton"
+      class="settings-button">
+      Review Alarm Permissions
+    </button>
+
+    <button id="logoutButton">Sign Out</button>
+
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+
+<script>
+const client = window.supabase.createClient(
+  window.SUPABASE_CONFIG.url,
+  window.SUPABASE_CONFIG.publishableKey
+);
+
+const message = document.getElementById("message");
+const dashboardMessage =
+  document.getElementById("dashboardMessage");
+
+const permissionMessage =
+  document.getElementById("permissionMessage");
+
+const timetableElement =
+  document.getElementById("timetable");
+
+let currentUser = null;
+let currentProfile = null;
+
+let latestPermissions = {
   notifications: false,
   fullScreen: false,
   exactAlarms: false
 };
 
-// Check all Android alarm permissions.
-window.checkTeacherAlarmPermissions = async function () {
+const dayNames = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+  7: "Sunday"
+};
+
+// LOGIN
+document.getElementById("loginButton")
+  .addEventListener("click", login);
+
+document.getElementById("refreshButton")
+  .addEventListener("click", loadTimetable);
+
+async function login() {
+  const email =
+    document.getElementById("email").value.trim();
+
+  const password =
+    document.getElementById("password").value;
+
+  if (!email || !password) {
+    message.textContent =
+      "Please enter your email and password.";
+    return;
+  }
+
+  message.textContent = "Signing in...";
+
+  const { data, error } =
+    await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await loadTeacher(data.user);
+}
+
+// LOAD TEACHER PROFILE
+async function loadTeacher(user) {
+  currentUser = user;
+  message.textContent = "Loading your school details...";
+
+  const { data: profile, error } = await client
+    .from("profiles")
+    .select("full_name, role, school_id")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !profile) {
+    message.textContent =
+      "Unable to load your teacher profile.";
+    return;
+  }
+
+  if (!profile.school_id) {
+    message.textContent =
+      "Your account has no school assigned.";
+    return;
+  }
+
+  const { data: school, error: schoolError } =
+    await client
+      .from("schools")
+      .select("name")
+      .eq("id", profile.school_id)
+      .single();
+
+  if (schoolError || !school) {
+    message.textContent =
+      "Unable to identify your school.";
+    return;
+  }
+
+  currentProfile = profile;
+
+  document.getElementById("teacherName").textContent =
+    profile.full_name || user.email;
+
+  document.getElementById("schoolName").textContent =
+    school.name;
+
+  document.getElementById("teacherRole").textContent =
+    profile.role || "Teacher";
+
+  document.getElementById("setupTeacherName").textContent =
+    profile.full_name || user.email;
+
+  document.getElementById("login").style.display = "none";
+
+  await checkAndShowSetup();
+}
+
+// CHECK PERMISSIONS AND CHOOSE SCREEN
+async function checkAndShowSetup() {
+  document.getElementById("dashboard").style.display = "none";
+  document.getElementById("permissionSetup").style.display = "block";
+
+  await refreshPermissionStatus();
+}
+
+// REFRESH PERMISSION STATUS
+async function refreshPermissionStatus() {
+  permissionMessage.textContent = "Checking Android permissions...";
+
+  if (!window.checkTeacherAlarmPermissions) {
+    permissionMessage.textContent =
+      "Permission module not loaded. Please rebuild the app.";
+    return;
+  }
+
   try {
-    const status = await NativeAlarm.checkPermissions();
+    latestPermissions =
+      await window.checkTeacherAlarmPermissions();
 
-    latestPermissionStatus = {
-      notifications: Boolean(status.notifications),
-      fullScreen: Boolean(status.fullScreen),
-      exactAlarms: Boolean(status.exactAlarms)
-    };
+    document.getElementById("notificationStatus").textContent =
+      latestPermissions.notifications
+        ? "Allowed"
+        : "Not yet allowed";
 
-    return latestPermissionStatus;
+    document.getElementById("fullScreenStatus").textContent =
+      latestPermissions.fullScreen
+        ? "Available"
+        : "Not yet available";
+
+    document.getElementById("exactAlarmStatus").textContent =
+      latestPermissions.exactAlarms
+        ? "Allowed"
+        : "Not yet allowed (optional)";
+
+    updateContinueButton();
+
+    permissionMessage.textContent =
+      "Permission check completed.";
 
   } catch (error) {
-    console.error('Permission check failed:', error);
-
-    return {
-      notifications: false,
-      fullScreen: false,
-      exactAlarms: false,
-      error: error.message
-    };
+    permissionMessage.textContent =
+      "Could not check permissions: " + error.message;
   }
-};
+}
 
-// Request notification permission.
-window.requestTeacherNotificationPermission = async function () {
-  try {
-    await LocalNotifications.requestPermissions();
+// CONTINUE BUTTON RULES
+function updateContinueButton() {
+  const batteryConfirmed =
+    document.getElementById("batteryConfirmed").checked;
 
-    return await window.checkTeacherAlarmPermissions();
+  const ready =
+    latestPermissions.notifications &&
+    latestPermissions.fullScreen &&
+    batteryConfirmed;
 
-  } catch (error) {
-    console.error('Notification permission error:', error);
+  document.getElementById("continueButton").disabled = !ready;
+}
 
-    return {
-      ...latestPermissionStatus,
-      error: error.message
-    };
-  }
-};
+// REQUEST NOTIFICATION PERMISSION
+document.getElementById("notificationPermissionButton")
+  .addEventListener("click", async function () {
+    permissionMessage.textContent =
+      "Requesting notification permission...";
 
-// Open full-screen alarm settings.
-window.openTeacherFullScreenSettings = async function () {
-  try {
-    await NativeAlarm.openFullScreenSettings();
-    return true;
-
-  } catch (error) {
-    console.error('Full-screen settings error:', error);
-    alert('Could not open full-screen settings: ' + error.message);
-    return false;
-  }
-};
-
-// Open exact alarm settings.
-window.openTeacherExactAlarmSettings = async function () {
-  try {
-    await NativeAlarm.openExactAlarmSettings();
-    return true;
-
-  } catch (error) {
-    console.error('Exact alarm settings error:', error);
-    alert('Could not open exact alarm settings: ' + error.message);
-    return false;
-  }
-};
-
-// Open general application settings.
-// Teachers can use this to review battery and background restrictions.
-window.openTeacherAppSettings = async function () {
-  try {
-    await NativeAlarm.openAppSettings();
-    return true;
-
-  } catch (error) {
-    console.error('App settings error:', error);
-    alert('Could not open application settings: ' + error.message);
-    return false;
-  }
-};
-
-// Check whether essential permissions are ready.
-// Exact alarm access is treated as preparation for future scheduling.
-window.isTeacherAlarmReady = async function () {
-  const status = await window.checkTeacherAlarmPermissions();
-
-  return status.notifications && status.fullScreen;
-};
-
-// Recheck permissions when the app becomes visible again.
-// This is useful after returning from Android Settings.
-document.addEventListener('visibilitychange', async function () {
-  if (document.visibilityState === 'visible') {
-    const status = await window.checkTeacherAlarmPermissions();
-
-    window.dispatchEvent(
-      new CustomEvent('teacherAlarmPermissionsUpdated', {
-        detail: status
-      })
-    );
-  }
-});
-
-// Test ordinary notification.
-window.testTeacherNotification = async function () {
-  try {
-    const permission = await LocalNotifications.requestPermissions();
-
-    if (permission.display !== 'granted') {
-      alert('Please allow notification permission in Android settings.');
+    if (!window.requestTeacherNotificationPermission) {
+      permissionMessage.textContent =
+        "Notification permission function is unavailable.";
       return;
     }
 
-    const notificationId = Math.floor(Date.now() / 1000);
+    await window.requestTeacherNotificationPermission();
+    await refreshPermissionStatus();
+  });
 
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          title: 'Lumbila Teacher Alarm',
-          body: 'Test successful! Your notification system is working.',
-          id: notificationId,
-          schedule: {
-            at: new Date(Date.now() + 10000)
-          }
-        }
-      ]
-    });
+// OPEN FULL-SCREEN SETTINGS
+document.getElementById("fullScreenSettingsButton")
+  .addEventListener("click", async function () {
+    if (!window.openTeacherFullScreenSettings) {
+      permissionMessage.textContent =
+        "Full-screen settings function is unavailable.";
+      return;
+    }
 
-    alert('Test notification scheduled. Please wait 10 seconds.');
+    await window.openTeacherFullScreenSettings();
+  });
 
-  } catch (error) {
-    alert('Notification error: ' + error.message);
+// OPEN EXACT ALARM SETTINGS
+document.getElementById("exactAlarmSettingsButton")
+  .addEventListener("click", async function () {
+    if (!window.openTeacherExactAlarmSettings) {
+      permissionMessage.textContent =
+        "Exact alarm settings function is unavailable.";
+      return;
+    }
+
+    await window.openTeacherExactAlarmSettings();
+  });
+
+// OPEN GENERAL APP SETTINGS
+document.getElementById("appSettingsButton")
+  .addEventListener("click", async function () {
+    if (!window.openTeacherAppSettings) {
+      permissionMessage.textContent =
+        "App settings function is unavailable.";
+      return;
+    }
+
+    await window.openTeacherAppSettings();
+  });
+
+// BATTERY CONFIRMATION
+document.getElementById("batteryConfirmed")
+  .addEventListener("change", updateContinueButton);
+
+// RECHECK PERMISSIONS
+document.getElementById("recheckPermissionsButton")
+  .addEventListener("click", refreshPermissionStatus);
+
+// CONTINUE TO DASHBOARD
+document.getElementById("continueButton")
+  .addEventListener("click", async function () {
+    await refreshPermissionStatus();
+
+    if (!latestPermissions.notifications ||
+        !latestPermissions.fullScreen ||
+        !document.getElementById("batteryConfirmed").checked) {
+      permissionMessage.textContent =
+        "Please complete the required setup before continuing.";
+      return;
+    }
+
+    document.getElementById("permissionSetup").style.display = "none";
+    document.getElementById("dashboard").style.display = "block";
+
+    await loadTimetable();
+  });
+
+// REVIEW PERMISSIONS FROM DASHBOARD
+document.getElementById("reviewPermissionsButton")
+  .addEventListener("click", async function () {
+    await checkAndShowSetup();
+  });
+
+// LOAD TIMETABLE
+async function loadTimetable() {
+  if (!currentUser || !currentProfile) return;
+
+  timetableElement.innerHTML = "";
+
+  dashboardMessage.textContent =
+    "Loading your timetable...";
+
+  const schoolId = currentProfile.school_id;
+
+  const [settingsResult, periodsResult, lessonsResult] =
+    await Promise.all([
+
+      client
+        .from("school_timetable_settings")
+        .select("school_days, timezone")
+        .eq("school_id", schoolId)
+        .maybeSingle(),
+
+      client
+        .from("school_periods")
+        .select("period_number, period_label, start_time, end_time")
+        .eq("school_id", schoolId)
+        .order("period_number"),
+
+      client
+        .from("timetable_slots")
+        .select("id, form, day, period, subject, room")
+        .eq("school_id", schoolId)
+        .eq("teacher_id", currentUser.id)
+        .order("day")
+        .order("period")
+    ]);
+
+  if (settingsResult.error) {
+    dashboardMessage.textContent =
+      "Could not load school timetable settings: " +
+      settingsResult.error.message;
+    return;
   }
-};
 
-// Test continuous native Android alarm.
-window.testContinuousAlarm = async function () {
-  try {
-    await NativeAlarm.startTestAlarm();
+  if (periodsResult.error) {
+    dashboardMessage.textContent =
+      "Could not load school periods: " +
+      periodsResult.error.message;
+    return;
+  }
 
-    alert(
-      'Continuous alarm started. Use STOP to silence it.'
+  if (lessonsResult.error) {
+    dashboardMessage.textContent =
+      "Could not load your lessons: " +
+      lessonsResult.error.message;
+    return;
+  }
+
+  const settings = settingsResult.data;
+  const periods = periodsResult.data || [];
+  const lessons = lessonsResult.data || [];
+
+  const schoolDays =
+    settings && settings.school_days
+      ? settings.school_days
+      : [1, 2, 3, 4, 5];
+
+  const periodMap = {};
+
+  periods.forEach(period => {
+    periodMap[period.period_number] = period;
+  });
+
+  if (lessons.length === 0) {
+    dashboardMessage.textContent =
+      "No lessons are currently assigned to your account.";
+    return;
+  }
+
+  dashboardMessage.textContent =
+    lessons.length + " lessons found in your timetable.";
+
+  schoolDays.forEach(day => {
+    const dayLessons = lessons.filter(
+      lesson => Number(lesson.day) === Number(day)
     );
 
-  } catch (error) {
-    alert('Continuous alarm error: ' + error.message);
-  }
-};
+    const heading = document.createElement("div");
+    heading.className = "day-heading";
+    heading.textContent = dayNames[day] || "Day " + day;
 
-// Stop continuous native Android alarm.
-window.stopContinuousAlarm = async function () {
-  try {
-    await NativeAlarm.stopAlarm();
+    timetableElement.appendChild(heading);
 
-  } catch (error) {
-    alert('Could not stop continuous alarm: ' + error.message);
+    if (dayLessons.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No lessons assigned.";
+      timetableElement.appendChild(empty);
+      return;
+    }
+
+    dayLessons.forEach(lesson => {
+      const period = periodMap[lesson.period];
+
+      const card = document.createElement("div");
+      card.className = "lesson";
+
+      const subject = document.createElement("strong");
+      subject.textContent =
+        lesson.subject || "Unnamed subject";
+
+      const time = document.createElement("div");
+      time.textContent = period
+        ? formatTime(period.start_time) +
+          " – " + formatTime(period.end_time)
+        : "Period " + lesson.period;
+
+      const form = document.createElement("small");
+      form.textContent = "Form " + lesson.form;
+
+      const room = document.createElement("small");
+      room.textContent =
+        "Room: " + (lesson.room || "Not specified");
+
+      card.appendChild(subject);
+      card.appendChild(time);
+      card.appendChild(form);
+      card.appendChild(room);
+
+      timetableElement.appendChild(card);
+    });
+  });
+}
+
+function formatTime(value) {
+  if (!value) return "--:--";
+  return value.substring(0, 5);
+}
+
+// SIGN OUT
+async function signOut() {
+  await client.auth.signOut();
+
+  currentUser = null;
+  currentProfile = null;
+
+  document.getElementById("dashboard").style.display = "none";
+  document.getElementById("permissionSetup").style.display = "none";
+  document.getElementById("login").style.display = "block";
+
+  document.getElementById("password").value = "";
+  document.getElementById("batteryConfirmed").checked = false;
+
+  message.textContent = "";
+  permissionMessage.textContent = "";
+  timetableElement.innerHTML = "";
+}
+
+document.getElementById("logoutButton")
+  .addEventListener("click", signOut);
+
+document.getElementById("setupLogoutButton")
+  .addEventListener("click", signOut);
+
+// RESTORE EXISTING SESSION
+client.auth.getSession().then(({ data, error }) => {
+  if (error) {
+    message.textContent = error.message;
+    return;
   }
-};
+
+  if (data.session) {
+    loadTeacher(data.session.user);
+  }
+});
+
+// RECHECK WHEN APP RETURNS FROM ANDROID SETTINGS
+document.addEventListener("visibilitychange", async function () {
+  if (document.visibilityState === "visible" &&
+      document.getElementById("permissionSetup").style.display === "block") {
+    await refreshPermissionStatus();
+  }
+});
+</script>
+
+<!-- LOAD ALARM JAVASCRIPT MODULE -->
+<script src="bundle.js"></script>
+
+<script>
+// TEST NOTIFICATION
+document.getElementById("testAlarmButton")
+  .addEventListener("click", function () {
+    if (window.testTeacherNotification) {
+      window.testTeacherNotification();
+    } else {
+      alert("Notification module is not loaded. Please rebuild the app.");
+    }
+  });
+
+// TEST CONTINUOUS ALARM
+document.getElementById("startContinuousAlarmButton")
+  .addEventListener("click", function () {
+    if (window.testContinuousAlarm) {
+      window.testContinuousAlarm();
+    } else {
+      alert("Continuous alarm module is not loaded.");
+    }
+  });
+
+// STOP CONTINUOUS ALARM
+document.getElementById("stopContinuousAlarmButton")
+  .addEventListener("click", function () {
+    if (window.stopContinuousAlarm) {
+      window.stopContinuousAlarm();
+    } else {
+      alert("Stop alarm function is not available.");
+    }
+  });
+</script>
+
+</body>
+</html>
